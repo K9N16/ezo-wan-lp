@@ -3,9 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+// 掲載の申込みの枠(#apply-frame)の高さを、枠の中(ezo-wan.web.app/partner-apply.html)からの知らせで合わせる。
+//   ・読むのは、送り元が https://ezo-wan.web.app で、送ってきたのがこの枠そのもので、{ ezap: 1 } の印があるときだけ。
+//   ・使うのは高さ(数字)と種類("h"・"ready"・"step")だけ。ほかの中身は使わない。枠の中へは何も送らない。
+//   ・10秒たっても知らせが来なければ、枠を隠して「申込み画面を開く」「メールで申し込む」を出す。
+//   ★<head> のいちばん上に置く: 下の文字の読み込み(Google Fonts・site.css)を待つ間に枠の中が先に「読めた」を送っても取りこぼさないよう、
+//     受け口だけ先に作り、枠が見つかる前の知らせは取っておく(枠が見つかってから、送ってきた窓を確かめる)。
+(function () {
+  var FRAME_ORIGIN = "https://ezo-wan.web.app";
+  var MIN_H = 100, MAX_H = 8000, WAIT_MS = 10000;
+  var root = document.documentElement;
+  root.classList.add("apply-js"); // JavaScript が動くときは、読めないときの案内をはじめは隠す(CSS)
+  var frame = null, fb = null, heard = false, timer = null, early = [];
+  function handle(e) {
+    if (e.origin !== FRAME_ORIGIN || e.source !== frame.contentWindow) return;
+    var d = e.data;
+    if (!d || typeof d !== "object" || d.ezap !== 1) return;
+    if (d.type !== "h" && d.type !== "ready" && d.type !== "step") return;
+    if (!heard) {
+      heard = true;
+      clearTimeout(timer);
+      // 10秒を過ぎてから届いたときは、枠を出し直す
+      frame.style.display = "";
+      fb.classList.remove("show");
+    }
+    var h = Number(d.h);
+    if (isFinite(h) && h > 0) {
+      h = Math.min(MAX_H, Math.max(MIN_H, Math.ceil(h)));
+      frame.style.height = h + "px";
+      frame.classList.add("sized");
+    }
+    // 段が変わったとき(受け付けました など)、枠の上端が画面の上に隠れていたら、枠の上端まで戻す
+    if (d.type === "step") {
+      var top = frame.getBoundingClientRect().top;
+      if (top < 0) window.scrollTo({ top: Math.max(0, top + window.pageYOffset - 16), behavior: "smooth" });
+    }
+  }
+  window.addEventListener("message", function (e) {
+    if (e.origin !== FRAME_ORIGIN) return;
+    if (!frame) {
+      if (early.length < 50) early.push(e);
+      return;
+    }
+    handle(e);
+  });
+  function init() {
+    frame = document.getElementById("apply-frame");
+    fb = document.getElementById("apply-fallback");
+    if (!frame || !fb) {
+      frame = null;
+      return;
+    }
+    timer = setTimeout(function () {
+      if (heard) return;
+      frame.style.display = "none";
+      fb.classList.add("show");
+    }, WAIT_MS);
+    var q = early;
+    early = [];
+    for (var i = 0; i < q.length; i++) handle(q[i]);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
 
 <title>北海道のドッグラン・ペット可施設 掲載無料|エゾわん!認定パートナー</title>
-<meta name="description" content="北海道の犬の飼い主さんが使うアプリ「エゾわん!」に、ドッグラン・ペット可カフェ・動物病院・トリミングサロン・ペットホテルを掲載できます。基本のご利用は無料。認定パートナー施設になると、ドッグランの受付システムも無料でお使いいただけます。イベントの開催・出展のお知らせ掲載も無料です。">
+<meta name="description" content="北海道の犬の飼い主さん向けアプリ「エゾわん!」に、ドッグラン・ペット可カフェ・動物病院・トリミングサロンなどを掲載できます。掲載は無料。申し込みはこのページから、結果は3営業日ほどを目安にメールでお知らせします。">
 <link rel="canonical" href="https://pet.rai-group.net/Join-EZO-WAN/">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <meta name="author" content="エゾわん!運営事務局">
@@ -17,13 +82,15 @@
 <meta property="og:locale" content="ja_JP">
 <meta property="og:url" content="https://pet.rai-group.net/Join-EZO-WAN/">
 <meta property="og:title" content="北海道のドッグラン・ペット可施設 掲載無料|エゾわん!認定パートナー">
-<meta property="og:description" content="ドッグラン・ペット可カフェ・動物病院・トリミングサロン・ペットホテルを、北海道の犬アプリ「エゾわん!」に掲載できます。基本のご利用は無料。ドッグラン受付システムも無料。">
-<meta property="og:image" content="https://ezo-wan.web.app/icon-512.png">
-<meta property="og:image:alt" content="エゾわん!">
-<meta name="twitter:card" content="summary">
+<meta property="og:description" content="ドッグラン・ペット可カフェ・動物病院・トリミングサロンを、北海道の犬アプリ「エゾわん!」に掲載できます。掲載は無料。このページから申し込めます。">
+<meta property="og:image" content="https://pet.rai-group.net/img/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="エゾわん! 北海道の愛犬家のためのアプリ">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="北海道のドッグラン・ペット可施設 掲載無料|エゾわん!認定パートナー">
-<meta name="twitter:description" content="ドッグラン・ペット可カフェ・動物病院・トリミングサロン・ペットホテルを、北海道の犬アプリ「エゾわん!」に掲載できます。基本のご利用は無料。ドッグラン受付システムも無料。">
-<meta name="twitter:image" content="https://ezo-wan.web.app/icon-512.png">
+<meta name="twitter:description" content="ドッグラン・ペット可カフェ・動物病院・トリミングサロンを、北海道の犬アプリ「エゾわん!」に掲載できます。掲載は無料。このページから申し込めます。">
+<meta name="twitter:image" content="https://pet.rai-group.net/img/ogp.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
@@ -269,12 +336,19 @@ body{margin:0;font-family:"Zen Kaku Gothic New",system-ui,sans-serif;background:
 a{color:var(--color-accent-700);text-decoration:none;border-bottom:1px solid var(--color-accent-300)}
 a:hover{color:var(--color-accent-800);border-bottom-color:var(--color-accent-600)}
 a[data-hover]:hover{background:var(--color-accent-600);color:#fff}
-#apply-form label:has(input:checked) { border-color: var(--color-accent) !important; background: var(--color-accent-100) !important; font-weight: 700; }
-#apply-form label:hover { border-color: var(--color-accent-400) !important; }
-#apply-form .input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-#apply-form .input[aria-invalid="true"] { border-color: var(--color-accent) !important; background: var(--color-accent-100); }
-#apply-form button[type="submit"]:hover { background: var(--color-accent-600); }
-#apply-form button[type="submit"]:disabled { opacity: .45; cursor: not-allowed; }
+/* 掲載の申込み: ezo-wan.web.app/partner-apply.html を枠(iframe)で埋め込む。高さは枠の中から知らせを受けて合わせる(下のスクリプト) */
+#apply-form { padding: 24px; background: #f9f4ed; }
+#apply-frame { display: block; width: 100%; min-height: 520px; border: 0; background: transparent; }
+#apply-frame.sized { min-height: 0; }
+.apply-fb { max-width: 480px; margin: 0 auto; background: #fff; border: 1px solid #F0DCC0; border-radius: 14px; padding: 18px; text-align: center; }
+html.apply-js .apply-fb { display: none; }
+html.apply-js .apply-fb.show { display: block; }
+.apply-fb p { margin: 0 0 12px; font-size: 16px; line-height: 1.7; color: #4A3323; }
+.apply-fb-btns { display: flex; flex-direction: column; gap: 10px; }
+.apply-fb a.apply-btn { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #D9772E; font-size: 16px; font-weight: 700; text-decoration: none; }
+.apply-fb a.apply-btn.main { background: #D9772E; color: #fff; }
+.apply-fb a.apply-btn.sub { background: #fff; color: #B8561F; }
+@media (max-width: 480px) { #apply-form { padding: 20px 12px 24px; } }
 
 .rcp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(252px,1fr));gap:24px;align-items:start}
 .rcp{border-radius:20px;background:var(--color-neutral-100);border:1px solid var(--color-accent-200);box-shadow:var(--shadow-md);overflow:hidden;font-family:'Zen Kaku Gothic New',system-ui,sans-serif;font-size:11.5px;line-height:1.7;color:var(--color-neutral-900)}
@@ -320,104 +394,6 @@ a[data-hover]:hover{background:var(--color-accent-600);color:#fff}
 .area-card h3{font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:15px;margin:0;color:var(--color-accent-700)}
 .area-card p{margin:0;font-size:12.5px;line-height:1.9;color:var(--color-neutral-800)}
 </style>
-<script>
-window.EZO_FORM = {
-  action: "https://docs.google.com/forms/d/e/1FAIpQLSdqYSxhmt02za25rMVkdtR6ZT_Wo-C5hZuxxRm6HXTVhz5ahg/formResponse",
-  viewform: "https://docs.google.com/forms/d/e/1FAIpQLSdqYSxhmt02za25rMVkdtR6ZT_Wo-C5hZuxxRm6HXTVhz5ahg/viewform",
-  entries: {
-    name: "entry.1477049925",
-    address: "entry.1436804896",
-    tel: "entry.956602357",
-    web: "entry.532775559",
-    sns: "entry.211786447",
-    pr: "entry.1750382022",
-    license: "entry.1681796865",
-    features: "entry.453634478",
-    open: "entry.1627134782",
-    close: "entry.1655847197",
-    closed: "entry.1943067338"
-  }
-};
-(function () {
-  function init() {
-    var form = document.getElementById("apply-form");
-    if (!form || form.dataset.bound) { return; }
-    form.dataset.bound = "1";
-    var note = document.getElementById("apply-note");
-    var done = document.getElementById("apply-done");
-    var cfg = window.EZO_FORM;
-
-    var pr = document.getElementById("q-pr");
-    if (pr) {
-      var flatten = function () {
-        var v = pr.value.replace(/[\r\n]+/g, " ");
-        if (v !== pr.value) { pr.value = v; }
-      };
-      pr.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); } });
-      pr.addEventListener("input", flatten);
-      pr.addEventListener("paste", function () { setTimeout(flatten, 0); });
-    }
-
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var invalid = null;
-      form.querySelectorAll("[required]").forEach(function (el) {
-        var bad = !el.value.trim();
-        el.setAttribute("aria-invalid", bad ? "true" : "false");
-        if (bad && !invalid) { invalid = el; }
-      });
-      if (invalid) {
-        if (note) { note.textContent = "必須項目をご記入ください。"; note.style.color = "var(--color-accent-800)"; }
-        invalid.focus();
-        return;
-      }
-
-      var params = new URLSearchParams();
-      form.querySelectorAll("[data-q]").forEach(function (el) {
-        var id = cfg.entries[el.dataset.q];
-        if (!id || !el.value) { return; }
-        if (el.type === "time") {
-          var p = el.value.split(":");
-          params.append(id + "_hour", p[0]);
-          params.append(id + "_minute", p[1]);
-        } else {
-          params.append(id, el.value.replace(/[\r\n]+/g, " "));
-        }
-      });
-      form.querySelectorAll("[data-group]").forEach(function (group) {
-        var id = cfg.entries[group.dataset.group];
-        if (!id) { return; }
-        group.querySelectorAll("input:checked").forEach(function (input) { params.append(id, input.value); });
-      });
-
-      var btn = form.querySelector('button[type="submit"]');
-      if (btn) { btn.disabled = true; btn.textContent = "送信しています…"; }
-
-      fetch(cfg.action, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: params.toString()
-      }).then(function () {
-        form.style.display = "none";
-        if (done) { done.style.display = "block"; }
-        if (done && done.scrollIntoView) { window.scrollTo({ top: done.getBoundingClientRect().top + window.scrollY - 120, behavior: "smooth" }); }
-      }).catch(function () {
-        if (btn) { btn.disabled = false; btn.textContent = "この内容で申し込む"; }
-        if (note) {
-          note.innerHTML = '送信できませんでした。恐れ入りますが <a href="' + cfg.viewform + '" target="_blank" rel="noopener">こちらのフォーム</a> からお申し込みください。';
-          note.style.color = "var(--color-accent-800)";
-        }
-      });
-    });
-  }
-  if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); }
-  else { init(); }
-  setTimeout(init, 300);
-  setTimeout(init, 1200);
-  setTimeout(init, 3000);
-})();
-</script>
 
 <script type="application/ld+json">
 {
@@ -448,7 +424,7 @@ window.EZO_FORM = {
       "@id": "https://pet.rai-group.net/Join-EZO-WAN#service",
       "name": "エゾわん! 認定パートナー施設の掲載",
       "serviceType": "ドッグラン・ペット可施設のアプリ掲載および来店管理",
-      "description": "ドッグラン・ペット可カフェ・動物病院・トリミングサロン・ペットホテルなどを、北海道の犬の飼い主さん向けアプリ「エゾわん!」に掲載します。基本のご利用は無料。認定パートナー施設にはドッグランの受付システム、イベントの開催・出展のお知らせ掲載も無料で提供します。",
+      "description": "ドッグラン・ペット可カフェ・動物病院・トリミングサロン・ペットホテルなどを、北海道の犬の飼い主さん向けアプリ「エゾわん!」に掲載します。掲載は無料。認定パートナー施設にはドッグランの受付システム、イベントの開催・出展のお知らせ掲載も無料で提供します。",
       "provider": { "@id": "https://pet.rai-group.net/Join-EZO-WAN#org" },
       "areaServed": { "@type": "AdministrativeArea", "name": "北海道" },
       "audience": { "@type": "BusinessAudience", "name": "北海道のペット関連施設・店舗" },
@@ -456,7 +432,7 @@ window.EZO_FORM = {
         "@type": "Offer",
         "price": "0",
         "priceCurrency": "JPY",
-        "description": "基本のご利用は無料",
+        "description": "掲載は無料",
         "url": "https://pet.rai-group.net/Join-EZO-WAN#apply"
       }
     },
@@ -476,7 +452,7 @@ window.EZO_FORM = {
         {
           "@type": "Question",
           "name": "掲載に費用はかかりますか?",
-          "acceptedAnswer": { "@type": "Answer", "text": "基本のご利用は無料です。認定パートナー施設としての掲載も、ドッグランの受付システムも、イベントのお知らせ掲載も、追加の費用なしでお使いいただけます。特別な企画やオプションをご希望の場合のみ、個別にご相談ください。" }
+          "acceptedAnswer": { "@type": "Answer", "text": "認定パートナー施設としての掲載は無料です。ドッグランの受付システムも、お店のお知らせも、追加の費用はかかりません。お店の宣伝やほかの主催者の大きなイベントの告知を別に頼むときは、<a href=\"https://pet.rai-group.net/Advertisement/\">宣伝・お知らせ掲載のご案内</a>をご覧ください。" }
         },
         {
           "@type": "Question",
@@ -486,7 +462,7 @@ window.EZO_FORM = {
         {
           "@type": "Question",
           "name": "施設側でアプリのインストールや難しい設定は必要ですか?",
-          "acceptedAnswer": { "@type": "Answer", "text": "掲載だけなら必要ありません。基本情報をお知らせいただければ、掲載作業は運営が代行します。ドッグランの受付システムをお使いになる場合も、スマートフォン・タブレット・パソコンのブラウザで専用ページを開くだけで、アプリのインストールは不要です。" }
+          "acceptedAnswer": { "@type": "Answer", "text": "アプリのインストールは要りません。スマートフォンやパソコンのブラウザで、営業時間・写真・ひとことを入れるだけです。ドッグランの受付システムをお使いになる場合も、スマートフォン・タブレット・パソコンのブラウザで専用ページを開くだけで、アプリのインストールは不要です。" }
         },
         {
           "@type": "Question",
@@ -511,7 +487,7 @@ window.EZO_FORM = {
         {
           "@type": "Question",
           "name": "申し込みから掲載までどのくらいかかりますか?",
-          "acceptedAnswer": { "@type": "Answer", "text": "お申し込み後、記載内容を確認し、お写真などをお預かりしたうえで掲載します。必要に応じてご連絡します。掲載作業は運営が代行し、掲載時は「新着認定施設」としてアプリのお知らせに登場します。" }
+          "acceptedAnswer": { "@type": "Answer", "text": "お申し込みから3営業日ほどで、確認の結果をメールでお送りします。そのあと、お店で営業時間・写真・ひとことを入れて公開を申し込むと、運営が確かめてから公開します。" }
         }
       ]
     }
@@ -537,7 +513,7 @@ window.EZO_FORM = {
     </div>
     <h1 style="font-family:'Zen Maru Gothic',sans-serif;font-weight:900;font-size:clamp(28px,5vw,44px);line-height:1.35;letter-spacing:.01em;margin:8px 0 0">北海道のドッグラン・ペット可施設<br>認定パートナー掲載のご案内</h1>
     <div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:clamp(17px,2.4vw,21px);color:var(--color-accent-700);line-height:1.6">北海道の飼い主さんと、あなたの施設をつなぐ。</div>
-    <p style="margin:0;max-width:680px;font-size:15px;line-height:2;color:var(--color-neutral-800);text-wrap:pretty">北海道のドッグラン・ペット可カフェ・動物病院・トリミングサロン・ペットホテルなど、愛犬と一緒に訪れられる施設を「認定パートナー施設」としてアプリ内に掲載しています。掲載の基本のご利用は無料です。口コミを中心に着実に成長中で、毎月、新しい認定施設と新しい利用者が加わり続けています。</p>
+    <p style="margin:0;max-width:680px;font-size:15px;line-height:2;color:var(--color-neutral-800);text-wrap:pretty">北海道のドッグラン・ペット可カフェ・動物病院・トリミングサロン・ペットホテルなど、愛犬と一緒に訪れられる施設を「認定パートナー施設」としてアプリ内に掲載しています。掲載は無料です。口コミを中心に着実に成長中で、毎月、新しい認定施設と新しい利用者が加わり続けています。</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
       <a href="#apply" style="border-bottom:none;background:var(--color-accent);color:#fff;border-radius:999px;padding:13px 26px;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:15px;display:inline-block">認定パートナーに申し込む</a>
       <a href="mailto:ezo-wan@rai-group.net?subject=%E8%AA%8D%E5%AE%9A%E3%83%91%E3%83%BC%E3%83%88%E3%83%8A%E3%83%BC%E6%96%BD%E8%A8%AD%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6&amp;body=%E3%82%A8%E3%82%BE%E3%82%8F%E3%82%93%EF%BC%81%E9%81%8B%E5%96%B6%E4%BA%8B%E5%8B%99%E5%B1%80%20%E5%BE%A1%E4%B8%AD%0A%0A%E3%80%90%E6%96%BD%E8%A8%AD%E5%90%8D%E3%83%BB%E5%BA%97%E5%90%8D%E3%80%91%0A%0A%E3%80%90%E3%81%94%E4%BD%8F%E6%89%80%E3%80%91%0A%0A%E3%80%90%E3%81%8A%E5%90%8D%E5%89%8D%E3%83%BB%E3%81%94%E6%8B%85%E5%BD%93%E8%80%85%E5%90%8D%E3%80%91%0A%0A%E3%80%90%E3%81%8A%E5%95%8F%E3%81%84%E5%90%88%E3%82%8F%E3%81%9B%E5%86%85%E5%AE%B9%E3%80%91%0A%EF%BC%88%E3%81%93%E3%81%93%E3%81%AB%E3%81%94%E8%A8%98%E5%85%A5%E3%81%8F%E3%81%A0%E3%81%95%E3%81%84%EF%BC%89%0A%0A" style="border-bottom:none;background:transparent;color:var(--color-accent-700);border:1.5px solid var(--color-accent-300);border-radius:999px;padding:12px 24px;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:15px;display:inline-block">掲載についてお問い合わせ</a>
@@ -645,7 +621,7 @@ window.EZO_FORM = {
       </div>
       <div style="display:flex;flex-direction:column;gap:5px">
         <div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:17px">お知らせ・施設一覧・イベント告知で、露出が続く</div>
-        <div style="font-size:14px;line-height:1.95;color:var(--color-neutral-800);text-wrap:pretty">掲載時は「新着認定施設」としてお知らせ欄に登場。開催イベントの情報も、ご依頼いただければお知らせ欄に掲載します。</div>
+        <div style="font-size:14px;line-height:1.95;color:var(--color-neutral-800);text-wrap:pretty">開催イベントの情報も、ご依頼いただければお知らせ欄に掲載します。</div>
       </div>
     </div>
 
@@ -742,7 +718,7 @@ window.EZO_FORM = {
         </div>
         <div style="background:var(--color-accent-2-100);border-radius:var(--radius-lg);padding:20px 24px;display:flex;flex-direction:column;gap:7px">
           <div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:16px;color:var(--color-accent-2-800)">施設側の作業は、ほぼありません</div>
-          <div style="font-size:14px;line-height:1.95;color:var(--color-neutral-800);text-wrap:pretty">アプリのインストールや難しい設定は不要です。基本情報をお知らせいただければ、掲載作業は運営が代行します。</div>
+          <div style="font-size:14px;line-height:1.95;color:var(--color-neutral-800);text-wrap:pretty">アプリのインストールは要りません。スマートフォンやパソコンのブラウザで、営業時間・写真・ひとことを入れるだけです。</div>
         </div>
       </div>
     </div>
@@ -928,15 +904,15 @@ window.EZO_FORM = {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px">
       <div style="display:flex;gap:14px;align-items:flex-start">
         <div style="width:40px;height:40px;flex:0 0 auto;border-radius:999px;background:var(--color-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Zen Maru Gothic',sans-serif;font-weight:900;font-size:18px">1</div>
-        <div><div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:16px;margin-bottom:5px">フォームから申し込み</div><div style="font-size:13.5px;line-height:1.9;color:var(--color-neutral-800)">このページ下部のフォームからお申し込みください。メールでのご連絡でも承ります。</div></div>
+        <div><div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:16px;margin-bottom:5px">フォームから申し込み</div><div style="font-size:13.5px;line-height:1.9;color:var(--color-neutral-800)">このページ下の申込み画面から申し込めます。メールでも承ります。</div></div>
       </div>
       <div style="display:flex;gap:14px;align-items:flex-start">
         <div style="width:40px;height:40px;flex:0 0 auto;border-radius:999px;background:var(--color-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Zen Maru Gothic',sans-serif;font-weight:900;font-size:18px">2</div>
-        <div><div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:16px;margin-bottom:5px">内容の確認・審査</div><div style="font-size:13.5px;line-height:1.9;color:var(--color-neutral-800)">記載内容を確認し、お写真などをお預かりします。必要に応じてご連絡します。</div></div>
+        <div><div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:16px;margin-bottom:5px">お店の確認</div><div style="font-size:13.5px;line-height:1.9;color:var(--color-neutral-800)">運営がお店を確かめて、3営業日ほどで結果をメールでお送りします。</div></div>
       </div>
       <div style="display:flex;gap:14px;align-items:flex-start">
         <div style="width:40px;height:40px;flex:0 0 auto;border-radius:999px;background:var(--color-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Zen Maru Gothic',sans-serif;font-weight:900;font-size:18px">3</div>
-        <div><div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:16px;margin-bottom:5px">掲載スタート</div><div style="font-size:13.5px;line-height:1.9;color:var(--color-neutral-800)">運営が掲載作業を代行。「新着認定施設」としてお知らせします。</div></div>
+        <div><div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:16px;margin-bottom:5px">お店のページを作って公開</div><div style="font-size:13.5px;line-height:1.9;color:var(--color-neutral-800)">営業時間・写真・ひとことを入れて公開を申し込むと、運営が確かめてからアプリに公開します。</div></div>
       </div>
     </div>
   </section>
@@ -947,7 +923,7 @@ window.EZO_FORM = {
     <div style="display:flex;flex-direction:column;gap:22px">
       <div>
         <p class="faq-q">掲載に費用はかかりますか?</p>
-        <p class="faq-a">基本のご利用は無料です。認定パートナー施設としての掲載も、ドッグランの受付システムも、イベントのお知らせ掲載も、追加の費用なしでお使いいただけます。特別な企画やオプションをご希望の場合のみ、個別にご相談ください。</p>
+        <p class="faq-a">認定パートナー施設としての掲載は無料です。ドッグランの受付システムも、お店のお知らせも、追加の費用はかかりません。お店の宣伝やほかの主催者の大きなイベントの告知を別に頼むときは、<a href="/Advertisement/">宣伝・お知らせ掲載のご案内</a>をご覧ください。</p>
       </div>
       <div>
         <p class="faq-q">どんな施設が掲載できますか?</p>
@@ -955,7 +931,7 @@ window.EZO_FORM = {
       </div>
       <div>
         <p class="faq-q">施設側でアプリのインストールや難しい設定は必要ですか?</p>
-        <p class="faq-a">掲載だけなら必要ありません。基本情報をお知らせいただければ、掲載作業は運営が代行します。ドッグランの受付システムをお使いになる場合も、スマートフォン・タブレット・パソコンのブラウザで専用ページを開くだけで、アプリのインストールは不要です。</p>
+        <p class="faq-a">アプリのインストールは要りません。スマートフォンやパソコンのブラウザで、営業時間・写真・ひとことを入れるだけです。ドッグランの受付システムをお使いになる場合も、スマートフォン・タブレット・パソコンのブラウザで専用ページを開くだけで、アプリのインストールは不要です。</p>
       </div>
       <div>
         <p class="faq-q">ドッグラン受付システムでは何ができますか?</p>
@@ -975,7 +951,7 @@ window.EZO_FORM = {
       </div>
       <div>
         <p class="faq-q">申し込みから掲載までどのくらいかかりますか?</p>
-        <p class="faq-a">お申し込み後、記載内容を確認し、お写真などをお預かりしたうえで掲載します。必要に応じてご連絡します。掲載作業は運営が代行し、掲載時は「新着認定施設」としてアプリのお知らせに登場します。</p>
+        <p class="faq-a">お申し込みから3営業日ほどで、確認の結果をメールでお送りします。そのあと、お店で営業時間・写真・ひとことを入れて公開を申し込むと、運営が確かめてから公開します。</p>
       </div>
     </div>
   </section>
@@ -994,119 +970,22 @@ window.EZO_FORM = {
   </section>
 
   <section id="apply" style="display:flex;flex-direction:column;gap:18px;scroll-margin-top:24px">
-    <h2 style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:24px;margin:0">認定パートナー審査のお申し込み</h2>
-    <p style="margin:0;max-width:700px;font-size:15px;line-height:2;color:var(--color-neutral-800);text-wrap:pretty">下のフォームからそのままお申し込みいただけます。分かる範囲のご記入で構いません。送信内容は掲載や審査とご連絡のためだけに利用します。</p>
+    <h2 style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:24px;margin:0">掲載のお申し込み</h2>
+    <p style="margin:0;max-width:700px;font-size:15px;line-height:2;color:var(--color-neutral-800);text-wrap:pretty">掲載は無料です。下の画面から、そのまま申し込めます。メールアドレスの確認のあと、お店の名前・住所・電話番号などを入れるだけです。3営業日ほどで、メールで結果をお送りします。</p>
 
     <div style="border-radius:28px;background:var(--color-neutral-100);box-shadow:var(--shadow-md);overflow:hidden;border:1px solid var(--color-accent-200)">
-      <div style="display:flex;align-items:center;gap:12px;padding:16px 22px;background:var(--color-accent-100);flex-wrap:wrap">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b2622d" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path></svg>
-        <span style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:13.5px;color:var(--color-accent-800)">エゾわん!認定パートナー審査 申し込みフォーム</span>
-      </div>
-      <form id="apply-form" novalidate="novalidate" style="display:block;padding:26px 24px 28px;background:var(--color-neutral-100)">
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px">
-          <div class="field">
-            <label for="q-name" style="display:block;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px;margin-bottom:8px">施設名 <span style="color:var(--color-accent-700)">必須</span></label>
-            <input class="input" id="q-name" data-q="name" required="required" type="text" placeholder="例）◯◯ドッグラン なつぞらの里" style="width:100%">
-          </div>
-          <div class="field">
-            <label for="q-tel" style="display:block;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px;margin-bottom:8px">電話番号</label>
-            <input class="input" id="q-tel" data-q="tel" type="tel" placeholder="例）0155-00-0000" style="width:100%">
+      <div id="apply-form">
+        <!-- 申込み画面(ezo-wan.web.app)の枠。.html まで書く(.html なしの住所は枠に入れられない)。loading="lazy" は付けない(10秒の判定が狂う) -->
+        <iframe id="apply-frame" src="https://ezo-wan.web.app/partner-apply.html?embed=1" title="エゾわん！掲載の申込み" scrolling="no"></iframe>
+        <!-- 枠が読めないとき(10秒たっても知らせが来ない・JavaScript が動かない)の案内。リンクは最初から HTML に置く -->
+        <div id="apply-fallback" class="apply-fb" role="status">
+          <p>申込み画面を読み込めませんでした。別の画面で開くか、メールで申し込めます。</p>
+          <div class="apply-fb-btns">
+            <a class="apply-btn main" href="https://ezo-wan.web.app/partner-apply.html" target="_blank" rel="noopener">申込み画面を開く</a>
+            <a class="apply-btn sub" href="mailto:ezo-wan@rai-group.net?subject=%E6%8E%B2%E8%BC%89%E3%81%AE%E7%94%B3%E8%BE%BC%E3%81%BF&amp;body=%E3%81%8A%E5%BA%97%E3%81%AE%E5%90%8D%E5%89%8D%EF%BC%9A%0A%E3%81%8A%E5%BA%97%E3%81%AE%E7%A8%AE%E9%A1%9E%EF%BC%9A%0A%E4%BD%8F%E6%89%80%EF%BC%9A%0A%E3%81%8A%E5%BA%97%E3%81%AE%E9%9B%BB%E8%A9%B1%E7%95%AA%E5%8F%B7%EF%BC%9A%0A%E3%83%9B%E3%83%BC%E3%83%A0%E3%83%9A%E3%83%BC%E3%82%B8%E3%83%BBSNS%EF%BC%88%E3%81%82%E3%82%8C%E3%81%B0%EF%BC%89%EF%BC%9A%0A%E6%8B%85%E5%BD%93%E3%81%AE%E6%96%B9%E3%81%AE%E3%81%8A%E5%90%8D%E5%89%8D%EF%BC%9A%0A">メールで申し込む</a>
           </div>
         </div>
-
-        <div class="field" style="margin-top:20px">
-            <label for="q-address" style="display:block;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px;margin-bottom:8px">住所 <span style="color:var(--color-accent-700)">必須</span></label>
-          <input class="input" id="q-address" data-q="address" required="required" type="text" placeholder="例）◯◯郡◯◯町◯◯ 2" style="width:100%">
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;margin-top:20px">
-          <div class="field">
-            <label for="q-web" style="display:block;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px;margin-bottom:8px">公式ホームページURL</label>
-            <input class="input" id="q-web" data-q="web" type="url" placeholder="https://" style="width:100%">
-          </div>
-          <div class="field">
-            <label for="q-sns" style="display:block;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px;margin-bottom:8px">SNSリンク</label>
-            <input class="input" id="q-sns" data-q="sns" type="text" placeholder="Instagram や X のURL" style="width:100%">
-          </div>
-        </div>
-
-        <div class="field" style="margin-top:20px">
-          <label for="q-pr" style="display:block;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px;margin-bottom:8px">紹介文・PRコメント <span style="font-family:'Zen Kaku Gothic New',sans-serif;font-weight:500;font-size:12.5px;color:var(--color-neutral-700)">※改行はご利用いただけません</span></label>
-          <textarea class="input" id="q-pr" data-q="pr" rows="4" placeholder="わんちゃんと過ごせるポイントや、飼い主さんへ伝えたいことをご記入ください。（改行は使えません）" style="width:100%;resize:vertical;font-family:inherit"></textarea>
-        </div>
-
-        <div style="height:1px;background:var(--color-accent-200);margin:30px 0"></div>
-
-        <p style="margin:0 0 13px;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px">設備・条件（当てはまるものすべて）</p>
-        <div data-group="features" style="display:flex;flex-wrap:wrap;gap:10px">
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 店内OK" style="accent-color:var(--color-accent);width:17px;height:17px">店内OK</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 テラスOK" style="accent-color:var(--color-accent);width:17px;height:17px">テラスOK</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 ペットカートOK" style="accent-color:var(--color-accent);width:17px;height:17px">ペットカートOK</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 ドッグランあり" style="accent-color:var(--color-accent);width:17px;height:17px">ドッグランあり</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 水飲み場あり" style="accent-color:var(--color-accent);width:17px;height:17px">水飲み場あり</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 リード必須" style="accent-color:var(--color-accent);width:17px;height:17px">リード必須</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 マナーパンツ必須" style="accent-color:var(--color-accent);width:17px;height:17px">マナーパンツ必須</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 大型犬OK" style="accent-color:var(--color-accent);width:17px;height:17px">大型犬OK</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 駐車場あり" style="accent-color:var(--color-accent);width:17px;height:17px">駐車場あり</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 トイレあり" style="accent-color:var(--color-accent);width:17px;height:17px">トイレあり</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 フード販売" style="accent-color:var(--color-accent);width:17px;height:17px">フード販売</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer"><input type="checkbox" value="🐶 おやつ販売" style="accent-color:var(--color-accent);width:17px;height:17px">おやつ販売</label>
-        </div>
-
-        <p style="margin:28px 0 13px;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px">ドッグラン利用に犬鑑札・注射済票の提示が必要ですか?</p>
-        <div data-group="license" style="display:flex;flex-wrap:wrap;gap:10px">
-          <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 22px;font-size:14px;cursor:pointer"><input type="radio" name="license" value="はい" style="accent-color:var(--color-accent);width:17px;height:17px">はい</label>
-          <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 22px;font-size:14px;cursor:pointer"><input type="radio" name="license" value="いいえ" style="accent-color:var(--color-accent);width:17px;height:17px">いいえ</label>
-        </div>
-
-        <div style="height:1px;background:var(--color-accent-200);margin:30px 0"></div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px">
-          <div class="field">
-            <label for="q-open" style="display:block;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px;margin-bottom:8px">基本営業時間（開店）</label>
-            <input class="input" id="q-open" data-q="open" type="time" style="width:100%">
-          </div>
-          <div class="field">
-            <label for="q-close" style="display:block;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px;margin-bottom:8px">基本営業時間（閉店）</label>
-            <input class="input" id="q-close" data-q="close" type="time" style="width:100%">
-          </div>
-        </div>
-
-        <p style="margin:28px 0 13px;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:14.5px">定休日</p>
-        <div data-group="closed" style="display:flex;flex-wrap:wrap;gap:10px">
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 20px;font-size:14px;cursor:pointer"><input type="checkbox" value="日" style="accent-color:var(--color-accent);width:17px;height:17px">日</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 20px;font-size:14px;cursor:pointer"><input type="checkbox" value="月" style="accent-color:var(--color-accent);width:17px;height:17px">月</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 20px;font-size:14px;cursor:pointer"><input type="checkbox" value="火" style="accent-color:var(--color-accent);width:17px;height:17px">火</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 20px;font-size:14px;cursor:pointer"><input type="checkbox" value="水" style="accent-color:var(--color-accent);width:17px;height:17px">水</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 20px;font-size:14px;cursor:pointer"><input type="checkbox" value="木" style="accent-color:var(--color-accent);width:17px;height:17px">木</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 20px;font-size:14px;cursor:pointer"><input type="checkbox" value="金" style="accent-color:var(--color-accent);width:17px;height:17px">金</label>
-            <label style="display:inline-flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--color-accent-200);border-radius:999px;padding:11px 20px;font-size:14px;cursor:pointer"><input type="checkbox" value="土" style="accent-color:var(--color-accent);width:17px;height:17px">土</label>
-        </div>
-
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:32px">
-          <button type="submit" style="border:0;cursor:pointer;background:var(--color-accent);color:#fff;border-radius:999px;padding:15px 34px;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:15px">この内容で申し込む</button>
-          <span id="apply-note" style="font-size:13.5px;line-height:1.8;color:var(--color-neutral-700)">送信内容は掲載や審査とご連絡のためだけに利用します。</span>
-        </div>
-      </form>
-
-      <div id="apply-done" style="display:none;padding:48px 26px;background:var(--color-neutral-100);text-align:center">
-        <span style="display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:999px;background:var(--color-accent-2-200)">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3d472b" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>
-        </span>
-        <div style="margin:18px 0 8px;font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:20px">お申し込みを受け付けました</div>
-        <div style="font-size:14px;line-height:1.95;color:var(--color-neutral-700)">内容を確認のうえ、ご記入いただいた連絡先よりご案内いたします。ありがとうございました。</div>
-      </div>
-    </div>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px">
-      <div style="background:var(--color-neutral-100);border-radius:var(--radius-lg);padding:20px 22px;display:flex;flex-direction:column;gap:7px">
-        <div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:15px">分かる範囲のご記入で構いません</div>
-        <div style="font-size:13.5px;line-height:1.9;color:var(--color-neutral-800)">未定の項目や、あとで決めたい条件は空欄のままで大丈夫です。審査のなかで改めて確認いたします。</div>
-      </div>
-      <div style="background:var(--color-accent-100);border-radius:var(--radius-lg);padding:20px 22px;display:flex;flex-direction:column;gap:7px">
-        <div style="font-family:'Zen Maru Gothic',sans-serif;font-weight:700;font-size:15px;color:var(--color-accent-800)">送信できなかったときは</div>
-        <div style="font-size:13.5px;line-height:1.9;color:var(--color-neutral-800)">通信の状況によって送信に失敗することがあります。ボタンの横にメッセージが出た場合は、そこに表示されるリンクからお申し込みください。メールでのご連絡でも承ります。</div>
+        <noscript><style>#apply-frame{display:none}</style></noscript>
       </div>
     </div>
   </section>
